@@ -24,7 +24,6 @@
       ],
       "predictiveBackGestureEnabled": false
     },
-
     "web": {
       "bundler": "metro",
       "output": "single",
@@ -35,7 +34,6 @@
       "backgroundColor": "#FFFFFF",
       "display": "standalone"
     },
-
     "plugins": [
       "expo-router",
       [
@@ -50,6 +48,12 @@
     "experiments": {
       "typedRoutes": true,
       "baseUrl": "/poputi"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "aa8b15b6-e2a0-4568-ae03-0318c672b12f"
+      }
+    },
+    "owner": "poputiapp"
   }
 }
