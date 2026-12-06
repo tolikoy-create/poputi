@@ -2,7 +2,6 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { showAlert } from '../../alerts';
 import { FeedbackModal } from '../../FeedbackModal';
 import { getLang, setGlobalLang } from '../../langStore';
 import { supabase } from '../../supabase';
@@ -85,7 +85,7 @@ const setLang = (l: 'ru' | 'sah') => {
   const saveProfileData = async () => {
     if (!session?.user) return;
     if (!name.trim() || !phone.trim()) {
-      Alert.alert('Заполните поля', 'Укажите имя и номер телефона.');
+      showAlert('Заполните поля', 'Укажите имя и номер телефона.');
       return;
     }
     const { digits } = phoneToFakeEmail(phone);
@@ -99,7 +99,7 @@ const setLang = (l: 'ru' | 'sah') => {
     });
 
     if (error) {
-      Alert.alert('Ошибка сохранения', error.message);
+      showAlert('Ошибка сохранения', error.message);
       return;
     }
     setEditing(false);
@@ -109,15 +109,15 @@ const setLang = (l: 'ru' | 'sah') => {
   const handleAuth = async () => {
     const { digits, fakeEmail } = phoneToFakeEmail(phone);
     if (digits.length < 11) {
-      Alert.alert('Неверный номер', 'Введите 11-значный номер телефона (например: +7 924 000-00-00).');
+      showAlert('Неверный номер', 'Введите 11-значный номер телефона (например: +7 924 000-00-00).');
       return;
     }
     if (password.trim().length < 6) {
-      Alert.alert('Короткий пароль', 'Придумайте пароль минимум из 6 символов.');
+      showAlert('Короткий пароль', 'Придумайте пароль минимум из 6 символов.');
       return;
     }
     if (isRegister && !name.trim()) {
-      Alert.alert('Укажите имя', 'Напишите ваше имя.');
+      showAlert('Укажите имя', 'Напишите ваше имя.');
       return;
     }
 
@@ -129,7 +129,7 @@ const setLang = (l: 'ru' | 'sah') => {
       });
       if (error) {
         setAuthLoading(false);
-        Alert.alert('Ошибка регистрации', 'Этот номер уже зарегистрирован. Нажмите вкладку «Вход».');
+        showAlert('Ошибка регистрации', 'Этот номер уже зарегистрирован. Нажмите вкладку «Вход».');
         return;
       }
       if (data.user) {
@@ -147,7 +147,7 @@ const setLang = (l: 'ru' | 'sah') => {
       });
       if (error) {
         setAuthLoading(false);
-        Alert.alert('Ошибка входа', 'Неверный номер телефона или пароль.');
+        showAlert('Ошибка входа', 'Неверный номер телефона или пароль.');
         return;
       }
     }
@@ -169,7 +169,7 @@ const setLang = (l: 'ru' | 'sah') => {
       if (nextSeats > 8) return;
   
       if (nextSeats <= 0) {
-        Alert.alert(
+        showAlert(
           lang === 'sah' ? 'Миэстэ бүттэ!' : 'Мест больше нет!',
           lang === 'sah'
             ? 'Бары миэстэлэр туолбуттар. Биллэриини лентеттан сотобут дуо?'
@@ -195,7 +195,7 @@ const setLang = (l: 'ru' | 'sah') => {
   
 
   const deleteTrip = (id: string) => {
-    Alert.alert(
+    showAlert(
       lang === 'sah' ? 'Биллэриини сотуу' : 'Удалить объявление?',
       lang === 'sah' ? 'Поездка уопсай лентаттан сүтүөҕэ.' : 'Поездка исчезнет из общей ленты.',
       [

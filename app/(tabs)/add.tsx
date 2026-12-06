@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Modal, SafeAreaView, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, SafeAreaView, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { showAlert } from '../../alerts';
 import { supabase } from '../../supabase';
 
 const DRIVER_TAGS = ['Заберу с адреса', 'Через переправу', 'Встреча в Н. Бестяхе', 'Есть багажник', 'Без животных'];
@@ -92,7 +93,7 @@ export default function AddTripScreen() {
     const next = price + delta;
     if (next < 100) return;
     if (next > maxPrice) {
-      Alert.alert('Правила «По пути» 🛑', `Максимум по маршруту ${fromCity} — ${toCity}: ${maxPrice} ₽.`);
+      showAlert('Правила «По пути» 🛑', `Максимум по маршруту ${fromCity} — ${toCity}: ${maxPrice} ₽.`);
       setPrice(maxPrice);
       return;
     }
@@ -109,17 +110,17 @@ export default function AddTripScreen() {
 
   const handlePublish = async () => {
     if (!userId) {
-      Alert.alert('Нужна регистрация', 'Сначала войдите во вкладке «Профиль».');
+      showAlert('Нужна регистрация', 'Сначала войдите во вкладке «Профиль».');
       return;
     }
     if (!userProfile?.name || !userProfile?.phone) {
-      Alert.alert('Заполните профиль', 'Укажите имя и телефон в личном кабинете (кнопка «Изменить»).', [
+      showAlert('Заполните профиль', 'Укажите имя и телефон в личном кабинете (кнопка «Изменить»).', [
         { text: 'В профиль', onPress: () => router.push('/(tabs)/profile') },
       ]);
       return;
     }
     if (userProfile.is_banned) {
-      Alert.alert('Аккаунт заблокирован ⛔️', 'Вы нарушили правила сообщества.');
+      showAlert('Аккаунт заблокирован ⛔️', 'Вы нарушили правила сообщества.');
       return;
     }
 
@@ -141,7 +142,7 @@ export default function AddTripScreen() {
     setSubmitting(false);
 
     if (error) {
-      Alert.alert('Ошибка', error.message);
+      showAlert('Ошибка', error.message);
       return;
     }
     setComment('');

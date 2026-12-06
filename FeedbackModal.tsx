@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-    Alert,
     Linking,
     Modal,
     StyleSheet,
@@ -9,6 +8,7 @@ import {
     TouchableOpacity,
     View,
 } from 'react-native';
+import { showAlert } from './alerts';
 import { supabase } from './supabase';
 
 const DEVELOPER_EMAIL = 'poputiapp@gmail.com';
@@ -42,12 +42,12 @@ export function FeedbackModal({ visible, onClose, lang, userId, userName, userPh
       if (error) throw error;
       setMessage('');
       onClose();
-      Alert.alert(
+      showAlert(
         lang === 'sah' ? 'Махтал!' : 'Спасибо!',
         lang === 'sah' ? 'Суругуҥ оҥорооччуга тиийдэ.' : 'Сообщение отправлено разработчику.'
       );
     } catch (e: any) {
-        Alert.alert(
+        showAlert(
           lang === 'sah' ? 'Алҕас' : 'Ошибка',
           e?.message || JSON.stringify(e)
         );

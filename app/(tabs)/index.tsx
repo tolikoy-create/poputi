@@ -2,7 +2,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   RefreshControl,
   SafeAreaView,
@@ -12,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { showAlert } from '../../alerts';
 import { getLang, subscribeLang } from '../../langStore';
 import { supabase } from '../../supabase';
 
@@ -62,6 +62,7 @@ export default function TripsScreen() {
   const [roleFilter, setRoleFilter] = useState('Все');
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'tomorrow'>('all');
   const [reportedIds, setReportedIds] = useState<string[]>([]);
+  const [reportingIds, setReportingIds] = useState<string[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,24 +73,20 @@ export default function TripsScreen() {
     const { data: { session } } = await supabase.auth.getSession();
     setCurrentUserId(session?.user?.id || null);
 
+    // Strict RLS does not let a client delete other users' trips. The
+    // SECURITY DEFINER function removes expired rows using Asia/Yakutsk time.
+    if (session?.user) {
+      const { error: cleanupError } = await supabase.rpc('cleanup_old_trips');
+      if (cleanupError) {
+        console.warn('cleanup_old_trips failed:', cleanupError.message);
+      }
+    }
+
     const { data, error } = await supabase.from('trips').select('*');
 
     if (!error && data) {
-      const activeTrips: any[] = [];
-      const expiredIds: string[] = [];
-
-      data.forEach((item) => {
-        if (isTripExpired(item.date)) {
-          expiredIds.push(item.id);
-        } else {
-          activeTrips.push(item);
-        }
-      });
-
-      if (expiredIds.length > 0) {
-        await supabase.from('trips').delete().in('id', expiredIds);
-      }
-
+      // Local filter as a fallback in case the RPC is unavailable.
+      const activeTrips = data.filter((item: any) => !isTripExpired(item.date));
       activeTrips.sort((a, b) => getTripTimestamp(a.date, a.time) - getTripTimestamp(b.date, b.time));
       setTrips(activeTrips);
     }
@@ -110,7 +107,7 @@ export default function TripsScreen() {
 
   const handleReport = (item: any) => {
     if (!currentUserId) {
-      Alert.alert(
+      showAlert(
         lang === 'sah' ? 'Кабинекка киир' : 'Нужен вход в аккаунт',
         lang === 'sah' ? 'Үҥсүү ыытарга бастаан кабинекка киир.' : 'Чтобы пожаловаться на такси или спам, войдите в свой профиль.',
         [
@@ -121,12 +118,27 @@ export default function TripsScreen() {
       return;
     }
 
-    if (reportedIds.includes(item.id)) {
-      Alert.alert('Уже отправлено', 'Вы уже пожаловались на это объявление.');
+    if (item.user_id === currentUserId) {
+      showAlert(
+        lang === 'sah' ? 'Бэйэҥ биллэриигэр' : 'Это ваше объявление',
+        lang === 'sah' ? 'Бэйэҥ биллэриигэр үҥсүөххэ сатаммат.' : 'Нельзя жаловаться на своё объявление.'
+      );
       return;
     }
 
-    Alert.alert(
+    if (reportedIds.includes(item.id)) {
+      showAlert(
+        lang === 'sah' ? 'Ыйыллыбыт' : 'Уже отправлено',
+        lang === 'sah' ? 'Бу биллэриигэ урут үҥсүбүтүҥ.' : 'Вы уже жаловались на это объявление.'
+      );
+      return;
+    }
+
+    if (reportingIds.includes(item.id)) {
+      return;
+    }
+
+    showAlert(
       lang === 'sah' ? 'Биллэриигэ үҥсүү 🚩' : 'Пожаловаться на объявление 🚩',
       lang === 'sah'
         ? 'Такси эбэтэр сыананы үрдэтии буоллаҕына үҥсүү ыыт. 3 үҥсүү кэннэ биллэрии бэйэтэ сотуллуо.'
@@ -137,19 +149,60 @@ export default function TripsScreen() {
           text: lang === 'sah' ? 'Үҥсэргэ' : 'Пожаловаться',
           style: 'destructive',
           onPress: async () => {
-            const nextReports = (item.reports || 0) + 1;
-            setReportedIds((prev) => [...prev, item.id]);
+            setReportingIds((prev) => [...prev, item.id]);
 
-            if (nextReports >= 3) {
-              await supabase.from('trips').delete().eq('id', item.id);
-              setTrips((prev) => prev.filter((t) => t.id !== item.id));
-              Alert.alert('Удалено ✅', 'Набрано 3 жалобы — объявление убрано из ленты.');
-            } else {
-              await supabase.from('trips').update({ reports: nextReports }).eq('id', item.id);
+            try {
+              // The SECURITY DEFINER function increments the counter and
+              // removes the trip once it reaches 3, bypassing strict RLS.
+              const { error: reportError } = await supabase.rpc('report_trip', { trip_id: item.id });
+              if (reportError) throw reportError;
+
+              setReportedIds((prev) => [...prev, item.id]);
+
+              // Re-read the row so the UI reflects the real server state.
+              const { data: fresh, error: readError } = await supabase
+                .from('trips')
+                .select('id, reports')
+                .eq('id', item.id)
+                .maybeSingle();
+
+              if (readError) {
+                showAlert(
+                  lang === 'sah' ? 'Ылылынна ✅' : 'Принято ✅',
+                  lang === 'sah' ? 'Үҥсүү ыытылынна.' : 'Жалоба отправлена.'
+                );
+                return;
+              }
+
+              if (!fresh) {
+                setTrips((prev) => prev.filter((t) => t.id !== item.id));
+                showAlert(
+                  lang === 'sah' ? 'Сотуллунна ✅' : 'Удалено ✅',
+                  lang === 'sah'
+                    ? '3 үҥсүү мунньуллан, биллэрии лентаттан сотулунна.'
+                    : 'Набрано 3 жалобы — объявление убрано из ленты.'
+                );
+                return;
+              }
+
+              const reportCount = fresh.reports ?? 0;
               setTrips((prev) =>
-                prev.map((t) => (t.id === item.id ? { ...t, reports: nextReports } : t))
+                prev.map((t) => (t.id === item.id ? { ...t, reports: reportCount } : t))
               );
-              Alert.alert('Принято ✅', `Жалоб: ${nextReports} из 3.`);
+              showAlert(
+                lang === 'sah' ? 'Ылылынна ✅' : 'Принято ✅',
+                lang === 'sah' ? `Үҥсүү: ${reportCount}/3.` : `Жалоб: ${reportCount} из 3.`
+              );
+            } catch (e: any) {
+              console.warn('report_trip failed:', e?.message);
+              showAlert(
+                lang === 'sah' ? 'Алҕас' : 'Ошибка',
+                lang === 'sah'
+                  ? 'Үҥсүүнү ыытар табыллыбата. Хатылаан көр.'
+                  : 'Не удалось отправить жалобу. Попробуйте ещё раз.'
+              );
+            } finally {
+              setReportingIds((prev) => prev.filter((id) => id !== item.id));
             }
           },
         },

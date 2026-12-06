@@ -1,10 +1,12 @@
 import { Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLang, subscribeLang } from '../../langStore';
 
 export default function TabLayout() {
   const [lang, setLang] = useState(getLang());
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     return subscribeLang(setLang);
@@ -16,8 +18,8 @@ export default function TabLayout() {
       tabBarActiveTintColor: '#1E3A8A',
       headerShown: false,
       tabBarStyle: {
-        height: 68,
-        paddingBottom: 10,
+        height: 70 + insets.bottom,
+        paddingBottom: 6 + insets.bottom,
         paddingTop: 6,
         backgroundColor: '#FFFFFF',
         borderTopWidth: 1,
@@ -25,6 +27,7 @@ export default function TabLayout() {
       },
       tabBarLabelStyle: {
         fontSize: 12,
+        lineHeight: 16,
         fontWeight: '600',
         marginBottom: 2,
       },
