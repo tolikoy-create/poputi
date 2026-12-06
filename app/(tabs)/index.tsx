@@ -73,8 +73,10 @@ export default function TripsScreen() {
     const { data: { session } } = await supabase.auth.getSession();
     setCurrentUserId(session?.user?.id || null);
 
-    // Strict RLS does not let a client delete other users' trips. The
-    // SECURITY DEFINER function removes expired rows using Asia/Yakutsk time.
+    // Strict RLS does not let a client delete other users' trips, so expired
+    // rows are removed by the SECURITY DEFINER function using Asia/Yakutsk
+    // time. It never throws into the feed: the local filter below is the
+    // fallback if the RPC is unavailable.
     if (session?.user) {
       const { error: cleanupError } = await supabase.rpc('cleanup_old_trips');
       if (cleanupError) {
@@ -85,7 +87,6 @@ export default function TripsScreen() {
     const { data, error } = await supabase.from('trips').select('*');
 
     if (!error && data) {
-      // Local filter as a fallback in case the RPC is unavailable.
       const activeTrips = data.filter((item: any) => !isTripExpired(item.date));
       activeTrips.sort((a, b) => getTripTimestamp(a.date, a.time) - getTripTimestamp(b.date, b.time));
       setTrips(activeTrips);
